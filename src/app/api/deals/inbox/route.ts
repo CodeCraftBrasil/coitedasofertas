@@ -3,6 +3,8 @@ import { jsonError, requireAdmin } from "@/lib/guard";
 import { importProductLinks } from "@/lib/inbox";
 
 export const dynamic = "force-dynamic";
+export const preferredRegion = "gru1";
+export const maxDuration = 30;
 
 export async function POST(request: Request) {
   if (!(await requireAdmin())) {

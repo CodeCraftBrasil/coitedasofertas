@@ -108,13 +108,38 @@ function mapItemToDraft(
   };
 }
 
+async function getAccessToken() {
+  if (process.env.ML_ACCESS_TOKEN) return process.env.ML_ACCESS_TOKEN;
+  const id = process.env.ML_APP_ID;
+  const secret = process.env.ML_CLIENT_SECRET;
+  if (!id || !secret) return null;
+
+  const res = await fetch("https://api.mercadolibre.com/oauth/token", {
+    method: "POST",
+    cache: "no-store",
+    headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: id,
+      client_secret: secret,
+    }),
+  });
+  if (!res.ok) return null;
+  const data = (await res.json()) as { access_token?: string };
+  return data.access_token || null;
+}
+
 async function fetchJson(url: string) {
-  const res = await fetch(url, {
+  const token = await getAccessToken();
+  const target =
+    token && !url.includes("access_token=") ? `${url}${url.includes("?") ? "&" : "?"}access_token=${token}` : url;
+  const res = await fetch(target, {
     cache: "no-store",
     headers: {
       Accept: "application/json",
       "User-Agent": BROWSER_UA,
       "Accept-Language": "pt-BR,pt;q=0.9",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
   });
   if (!res.ok) return null;
@@ -230,7 +255,9 @@ export async function fetchMercadoLivreById(mlbId: string) {
   const scraped = await fetchFromSharePage(mlbId);
   if (scraped) return scraped;
 
-  throw new Error("Não achei esse produto no Mercado Livre. Confira se o link está certo.");
+  throw new Error(
+    "O Mercado Livre bloqueia a Vercel. Publique com título, preço e foto ou coloque ML_APP_ID e ML_CLIENT_SECRET.",
+  );
 }
 
 export async function fetchMercadoLivreFromUrl(url: string) {
@@ -271,7 +298,10 @@ export async function fetchMercadoLivreFromUrl(url: string) {
       lastError = error instanceof Error ? error : new Error("Falha ao buscar produto.");
     }
   }
-  throw lastError || new Error("Não achei esse produto no Mercado Livre. Confira se o link está certo.");
+  throw (
+    lastError ||
+    new Error("O Mercado Livre bloqueia a Vercel. Publique com título, preço e foto ou coloque ML_APP_ID e ML_CLIENT_SECRET.")
+  );
 }
 
 export async function searchMercadoLivre(query: string, limit = 8) {

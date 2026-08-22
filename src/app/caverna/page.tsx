@@ -18,6 +18,9 @@ export default function CavernaPage() {
   const [comment, setComment] = useState("");
   const [affiliateUrl, setAffiliateUrl] = useState("");
   const [featured, setFeatured] = useState(false);
+  const [manualTitle, setManualTitle] = useState("");
+  const [manualPrice, setManualPrice] = useState("");
+  const [manualThumb, setManualThumb] = useState("");
   const [deals, setDeals] = useState<Deal[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [message, setMessage] = useState("");
@@ -97,7 +100,17 @@ export default function CavernaPage() {
     const res = await fetch("/api/deals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, coupon, comment, affiliateUrl, featured, categories }),
+      body: JSON.stringify({
+        url,
+        coupon,
+        comment,
+        affiliateUrl,
+        featured,
+        categories,
+        title: manualTitle,
+        price: manualPrice,
+        thumbnail: manualThumb,
+      }),
     });
     const json = await res.json().catch(() => ({ error: "Falha ao publicar." }));
     setBusy(false);
@@ -111,6 +124,9 @@ export default function CavernaPage() {
     setAffiliateUrl("");
     setFeatured(false);
     setCategories([]);
+    setManualTitle("");
+    setManualPrice("");
+    setManualThumb("");
     setMessage("Oferta caçada e publicada.");
     await load();
   }
@@ -286,6 +302,29 @@ export default function CavernaPage() {
           className="w-full rounded-xl border-2 border-ink/10 bg-white px-4 py-3 text-ink"
           required
         />
+        <p className="text-xs font-semibold text-ink/60">
+          Se o Mercado Livre bloquear a busca automática, preencha título, preço e foto.
+        </p>
+        <div className="grid gap-3 md:grid-cols-3">
+          <input
+            value={manualTitle}
+            onChange={(e) => setManualTitle(e.target.value)}
+            placeholder="Título (se a busca falhar)"
+            className="rounded-xl border-2 border-ink/10 bg-white px-4 py-3 text-ink"
+          />
+          <input
+            value={manualPrice}
+            onChange={(e) => setManualPrice(e.target.value)}
+            placeholder="Preço (ex: 117,68)"
+            className="rounded-xl border-2 border-ink/10 bg-white px-4 py-3 text-ink"
+          />
+          <input
+            value={manualThumb}
+            onChange={(e) => setManualThumb(e.target.value)}
+            placeholder="URL da foto"
+            className="rounded-xl border-2 border-ink/10 bg-white px-4 py-3 text-ink"
+          />
+        </div>
         <p className="text-xs font-semibold text-ink/60">Categorias (pode marcar várias)</p>
         <CategoryPicks value={categories} onChange={setCategories} />
         <div className="grid gap-3 md:grid-cols-2">

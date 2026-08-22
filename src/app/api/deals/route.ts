@@ -4,6 +4,8 @@ import { importProductLink } from "@/lib/inbox";
 import { patchDeal } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
+export const preferredRegion = "gru1";
+export const maxDuration = 30;
 
 export async function GET() {
   const { listDeals } = await import("@/lib/store");
@@ -24,13 +26,25 @@ export async function POST(request: Request) {
     affiliateUrl?: string;
     category?: string;
     categories?: string[];
+    title?: string;
+    price?: number | string;
+    thumbnail?: string;
   } | null;
 
   const url = body?.url?.trim();
   if (!url) return jsonError("Cole o link do produto no Mercado Livre.");
 
+  const extras =
+    body?.title?.trim() && body.price
+      ? {
+          title: body.title.trim(),
+          price: Number(String(body.price).replace(",", ".")),
+          thumbnail: body.thumbnail?.trim() || "",
+        }
+      : undefined;
+
   try {
-    const saved = await importProductLink(url, body?.categories?.length ? body.categories : body?.category);
+    const saved = await importProductLink(url, body?.categories?.length ? body.categories : body?.category, extras);
     const deal = await patchDeal(saved.id, {
       coupon: body?.coupon?.trim() || saved.coupon,
       comment: body?.comment?.trim() || saved.comment,
