@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { normalizeCategories } from "./categories";
-import { extractMlbId, fetchMercadoLivreById, fetchMercadoLivreFromUrl } from "./ml";
+import { extractMlbId, fetchMercadoLivreFromUrl } from "./ml";
 import { upsertDeal } from "./store";
 import type { Deal } from "./types";
 
@@ -11,10 +11,11 @@ export function extractUrls(text: string) {
 }
 
 function looksLikeAffiliate(url: string) {
-  return /click\d*\.mercadolivre|\/sec\/|matt_tool|matt_word|afiliad/i.test(url);
+  return /click\d*\.mercadolivre|\/sec\/|matt_tool|matt_word|afiliad|sid=affiliates|polycard_client=affiliates/i.test(url);
 }
 
 async function resolveProductUrl(url: string) {
+  if (/mercadolivre\.com|mercadolibre\.com|MLBU?\d{6,}/i.test(url)) return url;
   const direct = extractMlbId(url);
   if (direct) return url;
 
@@ -28,9 +29,7 @@ async function resolveProductUrl(url: string) {
 
 export async function importProductLink(rawUrl: string, categories?: string | string[]) {
   const resolved = await resolveProductUrl(rawUrl);
-  const draft = extractMlbId(resolved)
-    ? await fetchMercadoLivreById(extractMlbId(resolved)!)
-    : await fetchMercadoLivreFromUrl(resolved);
+  const draft = await fetchMercadoLivreFromUrl(resolved);
 
   const now = new Date().toISOString();
   const deal: Deal = {

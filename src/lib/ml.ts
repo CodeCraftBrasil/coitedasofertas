@@ -5,25 +5,46 @@ const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
 const SHARE_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
 
-export function extractMlbId(input: string): string | null {
-  return extractMlbIds(input)[0] || null;
-}
-
-export function extractMlbIds(input: string): string[] {
+function collectIds(input: string) {
   const text = safeDecode(input);
-  const ids: string[] = [];
-  const push = (id: string) => {
-    if (!ids.includes(id)) ids.push(id);
+  const items: string[] = [];
+  const catalogs: string[] = [];
+  const pushItem = (digits: string) => {
+    const id = `MLB${digits.replace(/\D/g, "")}`;
+    if (id.length >= 9 && !items.includes(id)) items.push(id);
+  };
+  const pushCatalog = (id: string) => {
+    const clean = id.toUpperCase();
+    if (!catalogs.includes(clean)) catalogs.push(clean);
   };
 
   for (const match of text.matchAll(/(?:item_id|wid)=MLB-?(\d{6,})/gi)) {
-    push(`MLB${match[1]}`);
+    pushItem(match[1]);
   }
-  for (const match of text.matchAll(/MLB-?(\d{6,})/gi)) {
-    push(`MLB${match[1]}`);
+  for (const match of text.matchAll(/\/up\/(MLBU\d+)/gi)) {
+    pushCatalog(match[1]);
+  }
+  for (const match of text.matchAll(/\b(MLBU\d{6,})\b/gi)) {
+    pushCatalog(match[1]);
   }
 
-  return ids.sort((a, b) => b.length - a.length);
+  const withoutDeals = text.replace(/[?&#]pdp_filters=[^&#\s]*/gi, "").replace(/deal[=:]MLB-?\d+/gi, "");
+  for (const match of withoutDeals.matchAll(/\bMLB-?(\d{6,})\b/gi)) {
+    pushItem(match[1]);
+  }
+
+  return {
+    items: items.sort((a, b) => b.length - a.length),
+    catalogs,
+  };
+}
+
+export function extractMlbId(input: string): string | null {
+  return collectIds(input).items[0] || null;
+}
+
+export function extractMlbIds(input: string): string[] {
+  return collectIds(input).items;
 }
 
 function safeDecode(value: string) {
@@ -109,51 +130,71 @@ function parseBRL(value?: string | null) {
   return Number.isFinite(amount) ? amount : null;
 }
 
+function parseShareHtml(html: string, pageUrl: string, fallbackId = "") {
+  if (html.includes("account-verification")) return null;
+
+  const ogTitle = html.match(/property="og:title" content="([^"]+)"/i)?.[1];
+  const ogImage = html.match(/property="og:image" content="([^"]+)"/i)?.[1];
+  const ogUrl = html.match(/property="og:url" content="([^"]+)"/i)?.[1];
+  if (!ogTitle) return null;
+
+  const itemId =
+    html.match(/"item_id"\s*:\s*"(MLB\d+)"/i)?.[1] ||
+    html.match(/wid=MLB-?(\d{6,})/i)?.[1]?.replace(/^/, "MLB") ||
+    fallbackId;
+  const mlbId = itemId.startsWith("MLB") ? itemId : fallbackId || itemId;
+  const priceFromTitle = ogTitle.match(/R\$\s*([\d.]+,\d{1,2}|\d+)/i)?.[1];
+  const price = parseBRL(priceFromTitle) ?? parseBRL(html.match(/"price"\s*:\s*"?([\d.]+)"?/)?.[1] ?? null);
+  const original = parseBRL(html.match(/original_price[^0-9]*([\d.]+)/)?.[1] ?? null);
+  const title = ogTitle.replace(/\s*-\s*R\$.*$/i, "").trim();
+
+  return mapItemToDraft(
+    {
+      title,
+      name: title,
+      price: price ?? 0,
+      original_price: original,
+      permalink: ogUrl || pageUrl,
+      thumbnail: ogImage,
+      secure_thumbnail: ogImage,
+      pictures: ogImage ? [{ secure_url: ogImage }] : [],
+      status: "active",
+    },
+    mlbId || fallbackId || "MLB",
+  );
+}
+
+async function fetchHtml(pageUrl: string) {
+  const res = await fetch(pageUrl.split("#")[0], {
+    cache: "no-store",
+    redirect: "follow",
+    headers: {
+      "User-Agent": SHARE_UA,
+      Accept: "text/html",
+      "Accept-Language": "pt-BR,pt;q=0.9",
+    },
+  });
+  if (!res.ok) return null;
+  return res.text();
+}
+
+async function fetchFromHtmlPage(pageUrl: string, fallbackId = "") {
+  const html = await fetchHtml(pageUrl);
+  if (!html) return null;
+  return parseShareHtml(html, pageUrl, fallbackId);
+}
+
 async function fetchFromSharePage(mlbId: string) {
   const dashed = `MLB-${mlbId.replace(/^MLB/i, "")}`;
   const urls = [
     `https://produto.mercadolivre.com.br/${dashed}`,
     `https://www.mercadolivre.com.br/p/${mlbId}`,
-  ];
+    mlbId.startsWith("MLBU") ? `https://www.mercadolivre.com.br/up/${mlbId}` : "",
+  ].filter(Boolean);
 
   for (const pageUrl of urls) {
-    const res = await fetch(pageUrl, {
-      cache: "no-store",
-      redirect: "follow",
-      headers: {
-        "User-Agent": SHARE_UA,
-        Accept: "text/html",
-        "Accept-Language": "pt-BR,pt;q=0.9",
-      },
-    });
-    if (!res.ok) continue;
-    const html = await res.text();
-    if (html.includes("account-verification")) continue;
-
-    const ogTitle = html.match(/property="og:title" content="([^"]+)"/i)?.[1];
-    const ogImage = html.match(/property="og:image" content="([^"]+)"/i)?.[1];
-    const ogUrl = html.match(/property="og:url" content="([^"]+)"/i)?.[1];
-    if (!ogTitle) continue;
-
-    const priceFromTitle = ogTitle.match(/R\$\s*([\d.]+,\d{1,2}|\d+)/i)?.[1];
-    const price = parseBRL(priceFromTitle) ?? parseBRL(html.match(/"price"\s*:\s*"?([\d.]+)"?/)?.[1] ?? null);
-    const original = parseBRL(html.match(/original_price[^0-9]*([\d.]+)/)?.[1] ?? null);
-    const title = ogTitle.replace(/\s*-\s*R\$.*$/i, "").trim();
-
-    return mapItemToDraft(
-      {
-        title,
-        name: title,
-        price: price ?? 0,
-        original_price: original,
-        permalink: ogUrl || pageUrl,
-        thumbnail: ogImage,
-        secure_thumbnail: ogImage,
-        pictures: ogImage ? [{ secure_url: ogImage }] : [],
-        status: "active",
-      },
-      mlbId,
-    );
+    const scraped = await fetchFromHtmlPage(pageUrl, mlbId);
+    if (scraped) return scraped;
   }
 
   return null;
@@ -193,21 +234,31 @@ export async function fetchMercadoLivreById(mlbId: string) {
 }
 
 export async function fetchMercadoLivreFromUrl(url: string) {
-  const ids = extractMlbIds(url);
-  if (!ids.length) {
+  if (/mercado ?livre|mercadolibre/i.test(url)) {
+    const scraped = await fetchFromHtmlPage(url);
+    if (scraped?.title) return scraped;
+  }
+
+  const { items, catalogs } = collectIds(url);
+  for (const catalog of catalogs) {
+    const scraped = await fetchFromHtmlPage(`https://www.mercadolivre.com.br/up/${catalog}`, catalog);
+    if (scraped?.title) return scraped;
+  }
+
+  const unique = [...new Set(items)];
+  if (!unique.length && !catalogs.length) {
     try {
-      const res = await fetch(url, {
-        redirect: "follow",
-        cache: "no-store",
-        headers: { "User-Agent": SHARE_UA, Accept: "text/html" },
-      });
-      ids.push(...extractMlbIds(res.url), ...extractMlbIds((await res.text()).slice(0, 20000)));
+      const html = await fetchHtml(url);
+      if (html) {
+        const scraped = parseShareHtml(html, url);
+        if (scraped?.title) return scraped;
+        unique.push(...collectIds(`${url} ${html.slice(0, 40000)}`).items);
+      }
     } catch {
       // keep empty
     }
   }
 
-  const unique = [...new Set(ids)];
   if (!unique.length) {
     throw new Error("Cole um link do Mercado Livre que tenha o código MLB (ex: MLB1234567890).");
   }
