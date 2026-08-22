@@ -1,36 +1,26 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Coiote das Promoções
 
-## Getting Started
+Site para divulgar ofertas do Mercado Livre. Você cola o link, o sistema busca nome, foto e preço sozinho, e um botão de renovar atualiza as ofertas.
 
-First, run the development server:
+## Como usar
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Painel secreto: `/caverna`  
+A senha fica só como hash em `.env.local` (`ADMIN_PASSWORD_HASH`). Para gerar outro hash: `node scripts/hash-password.mjs`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Automação
 
-## Learn More
+1. Cole o link do produto no painel. A API pública do Mercado Livre preenche título, imagem e preço.
+2. Clique em **Renovar preços** para atualizar tudo de uma vez.
+3. No ar (Vercel), o cron em `vercel.json` chama `/api/deals/refresh` a cada 30 minutos.
 
-To learn more about Next.js, take a look at the following resources:
+## Comunidade
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- WhatsApp: https://chat.whatsapp.com/HcbHmJeeGsYGQL7vIhya57
+- Telegram: https://t.me/+DGWcWuJ4iDM0ZTc5

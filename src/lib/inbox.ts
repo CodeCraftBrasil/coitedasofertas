@@ -1,0 +1,73 @@
+import { randomUUID } from "crypto";
+import { normalizeCategories } from "./categories";
+import { extractMlbId, fetchMercadoLivreById, fetchMercadoLivreFromUrl } from "./ml";
+import { upsertDeal } from "./store";
+import type { Deal } from "./types";
+
+const URL_RE = /https?:\/\/[^\s<>"')\]]+/gi;
+
+export function extractUrls(text: string) {
+  return [...text.matchAll(URL_RE)].map((match) => match[0].replace(/[.,;]+$/, ""));
+}
+
+function looksLikeAffiliate(url: string) {
+  return /click\d*\.mercadolivre|\/sec\/|matt_tool|matt_word|afiliad/i.test(url);
+}
+
+async function resolveProductUrl(url: string) {
+  const direct = extractMlbId(url);
+  if (direct) return url;
+
+  try {
+    const res = await fetch(url, { redirect: "follow", cache: "no-store" });
+    return res.url || url;
+  } catch {
+    return url;
+  }
+}
+
+export async function importProductLink(rawUrl: string, categories?: string | string[]) {
+  const resolved = await resolveProductUrl(rawUrl);
+  const draft = extractMlbId(resolved)
+    ? await fetchMercadoLivreById(extractMlbId(resolved)!)
+    : await fetchMercadoLivreFromUrl(resolved);
+
+  const now = new Date().toISOString();
+  const deal: Deal = {
+    id: draft.mlbId || randomUUID(),
+    ...draft,
+    affiliateUrl: looksLikeAffiliate(rawUrl) ? rawUrl : looksLikeAffiliate(resolved) ? resolved : "",
+    categories: normalizeCategories(categories, draft.title),
+    category: normalizeCategories(categories, draft.title)[0],
+    coupon: "",
+    comment: "",
+    featured: false,
+    clicks: 0,
+    createdAt: now,
+    updatedAt: now,
+    source: "manual",
+  };
+
+  return upsertDeal(deal);
+}
+
+export async function importProductLinks(text: string, categories?: string | string[]) {
+  const urls = extractUrls(text);
+  if (!urls.length) {
+    throw new Error("Cole um ou mais links do Mercado Livre. Pode ser o link normal ou o de afiliado.");
+  }
+
+  const imported: Deal[] = [];
+  const errors: string[] = [];
+
+  for (const url of urls) {
+    try {
+      imported.push(await importProductLink(url, categories));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Link inválido";
+      errors.push(`${url} — ${message}`);
+    }
+  }
+
+  return { imported, errors, count: imported.length };
+}

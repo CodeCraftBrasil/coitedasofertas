@@ -1,0 +1,45 @@
+{
+  "deals": [
+    {
+      "id": "MLB6713010960",
+      "mlbId": "MLB6713010960",
+      "title": "Creatina 1kg Suplemento Monohidratada Em Pó 100% Pura - Soldiers Nutrition Sem Sabor",
+      "price": 68.9,
+      "originalPrice": 199.9,
+      "thumbnail": "https://http2.mlstatic.com/D_NQ_NP_894230-MLA111390627295_052026-O-creatina-1kg-suplemento-monohidratada-em-po-100-pura-soldiers-nutrition-sem-sabor.jpg",
+      "pictures": [
+        "https://http2.mlstatic.com/D_NQ_NP_894230-MLA111390627295_052026-O-creatina-1kg-suplemento-monohidratada-em-po-100-pura-soldiers-nutrition-sem-sabor.jpg"
+      ],
+      "permalink": "https://www.mercadolivre.com.br/creatina-1kg-suplemento-monohidratada-em-po-100-pura-soldiers-nutrition/p/MLB18725310",
+      "store": "Mercado Livre",
+      "categories": [
+        "Academia",
+        "Saúde"
+      ],
+      "category": "Academia",
+      "shipping": "Entrega normal disponível",
+      "status": "active",
+      "updatedAt": "2026-08-22T19:58:31.345Z",
+      "affiliateUrl": "https://meli.la/2LDxzVe",
+      "coupon": "",
+      "comment": "Creatina 1kg Suplemento Monohidratada em pó 100% Pura - Soldiers Nutrition",
+      "featured": false,
+      "clicks": 3,
+      "createdAt": "2026-08-22T19:58:31.339Z",
+      "source": "manual"
+    }
+  ],
+  "settings": {
+    "whatsappUrl": "https://chat.whatsapp.com/HcbHmJeeGsYGQL7vIhya57",
+    "telegramUrl": "https://t.me/+DGWcWuJ4iDM0ZTc5",
+    "instagramUrl": "",
+    "xUrl": "",
+    "featuredCouponCode": "",
+    "featuredCouponLabel": "Cupom Mercado Livre",
+    "featuredCouponUrl": "https://www.mercadolivre.com.br",
+    "affiliateTag": "",
+    "huntTerms": "",
+    "autoHunt": true,
+    "maxDeals": 24
+  }
+}

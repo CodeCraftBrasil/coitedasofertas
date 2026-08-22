@@ -1,26 +1,140 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --sand: #fff1cc;
+  --ink: #2a1408;
+  --night: #2a1408;
+  --navy: #00b894;
+  --card: #fffdf6;
+  --line: rgba(42, 20, 8, 0.12);
+  --teal: #00d4aa;
+  --sky: #ff6a1a;
+  --gold: #ffb300;
+  --chili: #ff2d55;
+  --sunset: #ff6a1a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-sand: var(--sand);
+  --color-ink: var(--ink);
+  --color-night: var(--night);
+  --color-navy: var(--navy);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-teal: var(--teal);
+  --color-sky: var(--sky);
+  --color-gold: var(--gold);
+  --color-chili: var(--chili);
+  --color-sunset: var(--sunset);
+  --font-sans: var(--font-outfit);
+  --font-display: var(--font-bebas);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background:
+    radial-gradient(circle at 12% -10%, rgba(255, 179, 0, 0.55), transparent 34%),
+    radial-gradient(circle at 92% 8%, rgba(255, 106, 26, 0.28), transparent 32%),
+    radial-gradient(circle at 50% 100%, rgba(0, 212, 170, 0.22), transparent 36%),
+    var(--sand);
+  color: var(--ink);
+  font-family: var(--font-outfit), sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-bebas), sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.card-glow {
+  box-shadow: 0 10px 28px rgba(255, 106, 26, 0.08);
+}
+
+.card-glow:hover {
+  border-color: rgba(255, 106, 26, 0.55);
+  box-shadow: 0 0 0 2px rgba(255, 179, 0, 0.25), 0 18px 36px rgba(255, 106, 26, 0.18);
+}
+
+.hero-grid {
+  background-image:
+    radial-gradient(circle at 15% 20%, rgba(0, 212, 170, 0.28), transparent 36%),
+    radial-gradient(circle at 85% 10%, rgba(255, 179, 0, 0.4), transparent 32%);
+}
+
+.card-glow {
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.card-glow:hover {
+  transform: translateY(-3px);
+}
+
+.chip {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.chip:hover {
+  transform: translateY(-2px) scale(1.04);
+}
+
+.chip-active {
+  animation: chip-pop 0.35s cubic-bezier(0.2, 1.4, 0.3, 1);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--chip) 40%, transparent);
+}
+
+.chip-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.45) 48%, transparent 70%);
+  transform: translateX(-120%);
+  animation: chip-shine 1.1s ease 0.05s;
+}
+
+.chip-row {
+  animation: fade-up 0.45s ease both;
+}
+
+.deal-list > * {
+  animation: fade-up 0.4s ease both;
+}
+
+.deal-list > *:nth-child(1) { animation-delay: 0.02s; }
+.deal-list > *:nth-child(2) { animation-delay: 0.06s; }
+.deal-list > *:nth-child(3) { animation-delay: 0.1s; }
+.deal-list > *:nth-child(4) { animation-delay: 0.14s; }
+.deal-list > *:nth-child(5) { animation-delay: 0.18s; }
+.deal-list > *:nth-child(6) { animation-delay: 0.22s; }
+
+.floaty {
+  animation: floaty 5s ease-in-out infinite;
+}
+
+@keyframes chip-pop {
+  0% { transform: scale(0.86); }
+  70% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+@keyframes chip-shine {
+  to { transform: translateX(120%); }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
 }

@@ -1,0 +1,242 @@
+import { guessCategories } from "./categories";
+import type { Deal } from "./types";
+
+const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+const SHARE_UA = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+
+export function extractMlbId(input: string): string | null {
+  return extractMlbIds(input)[0] || null;
+}
+
+export function extractMlbIds(input: string): string[] {
+  const text = safeDecode(input);
+  const ids: string[] = [];
+  const push = (id: string) => {
+    if (!ids.includes(id)) ids.push(id);
+  };
+
+  for (const match of text.matchAll(/(?:item_id|wid)=MLB-?(\d{6,})/gi)) {
+    push(`MLB${match[1]}`);
+  }
+  for (const match of text.matchAll(/MLB-?(\d{6,})/gi)) {
+    push(`MLB${match[1]}`);
+  }
+
+  return ids.sort((a, b) => b.length - a.length);
+}
+
+function safeDecode(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function httpsUrl(url?: string | null) {
+  if (!url) return "";
+  return url.replace(/^http:\/\//, "https://");
+}
+
+function bestPicture(item: {
+  pictures?: { secure_url?: string; url?: string }[];
+  thumbnail?: string;
+  secure_thumbnail?: string;
+}) {
+  const first = item.pictures?.[0];
+  return (
+    httpsUrl(first?.secure_url) ||
+    httpsUrl(first?.url) ||
+    httpsUrl(item.secure_thumbnail) ||
+    httpsUrl(item.thumbnail)
+  );
+}
+
+function mapItemToDraft(
+  item: Record<string, unknown>,
+  mlbId: string,
+): Omit<Deal, "id" | "createdAt" | "clicks" | "featured" | "coupon" | "comment" | "affiliateUrl" | "source"> {
+  const pictures = Array.isArray(item.pictures)
+    ? (item.pictures as { secure_url?: string; url?: string }[])
+        .map((p) => httpsUrl(p.secure_url || p.url))
+        .filter(Boolean)
+        .slice(0, 6)
+    : [];
+
+  const shipping = item.shipping as { free_shipping?: boolean } | undefined;
+  const price = Number(item.price ?? 0);
+  const original = item.original_price != null ? Number(item.original_price) : null;
+  const status = String(item.status || "active");
+  const categories = guessCategories(String(item.title || item.name || ""));
+
+  return {
+    mlbId,
+    title: String(item.title || item.name || "Produto Mercado Livre"),
+    price,
+    originalPrice: original && original > price ? original : null,
+    thumbnail: bestPicture(item as never) || pictures[0] || "",
+    pictures: pictures.length ? pictures : [],
+    permalink: String(item.permalink || `https://www.mercadolivre.com.br/p/${mlbId}`),
+    store: "Mercado Livre",
+    categories,
+    category: categories[0],
+    shipping: shipping?.free_shipping ? "Frete grátis" : "Entrega normal disponível",
+    status: status === "active" ? "active" : status === "paused" ? "paused" : "closed",
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+async function fetchJson(url: string) {
+  const res = await fetch(url, {
+    cache: "no-store",
+    headers: {
+      Accept: "application/json",
+      "User-Agent": BROWSER_UA,
+      "Accept-Language": "pt-BR,pt;q=0.9",
+    },
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as Record<string, unknown>;
+}
+
+function parseBRL(value?: string | null) {
+  if (!value) return null;
+  const raw = value.trim();
+  if (/^\d+\.\d{1,2}$/.test(raw)) return Number(raw);
+  const normalized = raw.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".");
+  const amount = Number(normalized);
+  return Number.isFinite(amount) ? amount : null;
+}
+
+async function fetchFromSharePage(mlbId: string) {
+  const dashed = `MLB-${mlbId.replace(/^MLB/i, "")}`;
+  const urls = [
+    `https://produto.mercadolivre.com.br/${dashed}`,
+    `https://www.mercadolivre.com.br/p/${mlbId}`,
+  ];
+
+  for (const pageUrl of urls) {
+    const res = await fetch(pageUrl, {
+      cache: "no-store",
+      redirect: "follow",
+      headers: {
+        "User-Agent": SHARE_UA,
+        Accept: "text/html",
+        "Accept-Language": "pt-BR,pt;q=0.9",
+      },
+    });
+    if (!res.ok) continue;
+    const html = await res.text();
+    if (html.includes("account-verification")) continue;
+
+    const ogTitle = html.match(/property="og:title" content="([^"]+)"/i)?.[1];
+    const ogImage = html.match(/property="og:image" content="([^"]+)"/i)?.[1];
+    const ogUrl = html.match(/property="og:url" content="([^"]+)"/i)?.[1];
+    if (!ogTitle) continue;
+
+    const priceFromTitle = ogTitle.match(/R\$\s*([\d.]+,\d{1,2}|\d+)/i)?.[1];
+    const price = parseBRL(priceFromTitle) ?? parseBRL(html.match(/"price"\s*:\s*"?([\d.]+)"?/)?.[1] ?? null);
+    const original = parseBRL(html.match(/original_price[^0-9]*([\d.]+)/)?.[1] ?? null);
+    const title = ogTitle.replace(/\s*-\s*R\$.*$/i, "").trim();
+
+    return mapItemToDraft(
+      {
+        title,
+        name: title,
+        price: price ?? 0,
+        original_price: original,
+        permalink: ogUrl || pageUrl,
+        thumbnail: ogImage,
+        secure_thumbnail: ogImage,
+        pictures: ogImage ? [{ secure_url: ogImage }] : [],
+        status: "active",
+      },
+      mlbId,
+    );
+  }
+
+  return null;
+}
+
+export async function fetchMercadoLivreById(mlbId: string) {
+  const item = await fetchJson(`https://api.mercadolibre.com/items/${mlbId}`);
+  if (item && !item.error && (item.title || item.price)) {
+    return mapItemToDraft(item, mlbId);
+  }
+
+  const product = await fetchJson(`https://api.mercadolibre.com/products/${mlbId}`);
+  if (product && !product.error) {
+    const winner = product.buy_box_winner as { item_id?: string; price?: number } | undefined;
+    if (winner?.item_id) {
+      const winnerItem = await fetchJson(`https://api.mercadolibre.com/items/${winner.item_id}`);
+      if (winnerItem && !winnerItem.error) {
+        return mapItemToDraft(winnerItem, String(winner.item_id));
+      }
+    }
+
+    return mapItemToDraft(
+      {
+        ...product,
+        title: product.name,
+        price: winner?.price ?? product.buy_box_winner,
+        permalink: product.permalink || product.short_description,
+      },
+      mlbId,
+    );
+  }
+
+  const scraped = await fetchFromSharePage(mlbId);
+  if (scraped) return scraped;
+
+  throw new Error("Não achei esse produto no Mercado Livre. Confira se o link está certo.");
+}
+
+export async function fetchMercadoLivreFromUrl(url: string) {
+  const ids = extractMlbIds(url);
+  if (!ids.length) {
+    try {
+      const res = await fetch(url, {
+        redirect: "follow",
+        cache: "no-store",
+        headers: { "User-Agent": SHARE_UA, Accept: "text/html" },
+      });
+      ids.push(...extractMlbIds(res.url), ...extractMlbIds((await res.text()).slice(0, 20000)));
+    } catch {
+      // keep empty
+    }
+  }
+
+  const unique = [...new Set(ids)];
+  if (!unique.length) {
+    throw new Error("Cole um link do Mercado Livre que tenha o código MLB (ex: MLB1234567890).");
+  }
+
+  let lastError: Error | null = null;
+  for (const id of unique) {
+    try {
+      return await fetchMercadoLivreById(id);
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error("Falha ao buscar produto.");
+    }
+  }
+  throw lastError || new Error("Não achei esse produto no Mercado Livre. Confira se o link está certo.");
+}
+
+export async function searchMercadoLivre(query: string, limit = 8) {
+  const data = await fetchJson(
+    `https://api.mercadolibre.com/sites/MLB/search?q=${encodeURIComponent(query)}&limit=${Math.max(limit * 3, 12)}&sort=sold_quantity_desc`,
+  );
+  const results = Array.isArray(data?.results) ? (data.results as Record<string, unknown>[]) : [];
+  const drafts = results
+    .map((item) => {
+      const id = String(item.id || "");
+      if (!id.startsWith("MLB")) return null;
+      return mapItemToDraft(item, id);
+    })
+    .filter(Boolean) as ReturnType<typeof mapItemToDraft>[];
+
+  const discounted = drafts.filter((item) => item.originalPrice && item.originalPrice > item.price);
+  const rest = drafts.filter((item) => !item.originalPrice || item.originalPrice <= item.price);
+  return [...discounted, ...rest].slice(0, limit);
+}
