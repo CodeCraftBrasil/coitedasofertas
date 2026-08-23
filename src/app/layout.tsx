@@ -14,9 +14,13 @@ const bebas = Bebas_Neue({
 });
 
 export const metadata: Metadata = {
-  title: "Coiote das Promoções",
+  title: "Coiote das Ofertas",
   description:
     "O Coiote caça as melhores ofertas do Mercado Livre. Entra na comunidade e economiza todo dia.",
+  icons: {
+    icon: [{ url: "/icon.png", type: "image/png" }],
+    apple: [{ url: "/apple-icon.png", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
